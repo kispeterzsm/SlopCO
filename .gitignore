@@ -1,0 +1,27 @@
+# Generated media
+output/
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Obsidian workspace state (changes constantly, not useful in git)
+.obsidian/workspace.json
+.obsidian/workspaces.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
