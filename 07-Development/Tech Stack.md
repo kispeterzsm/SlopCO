@@ -11,8 +11,8 @@ tags: [development, tech-stack]
 | **Language** | Python 3.12+ | Best ecosystem for media processing, AI libraries, and scripting |
 | **Agent Runtime** | Anthropic API (Claude) | Primary LLM for all agents; Claude Code also available as subprocess |
 | **LLM Abstraction** | `litellm` or thin custom wrapper | Swap between Claude, GPT, local models without changing agent code |
-| **TTS (MVP)** | `edge-tts` | Free, no API key, decent quality |
-| **TTS (Production)** | ElevenLabs | Best voice quality, voice cloning |
+| **TTS (MVP/Dev)** | `edge-tts` | Free, no API key, decent quality, no GPU needed |
+| **TTS (Production)** | F5-TTS | SOTA open-source, MIT license, flow-matching, voice cloning, runs on AAU AI-LAB GPU cluster |
 | **Image Generation** | Flux via fal.ai or local ComfyUI | Cost-effective, high quality |
 | **Video Assembly** | ffmpeg (subprocess) | Industry standard, already installed |
 | **YouTube Upload** | `google-api-python-client` | Official Google API client |
@@ -42,8 +42,13 @@ tags: [development, tech-stack]
 - `pytest` — Testing
 - `ruff` — Linting and formatting
 
+### GPU (AAU AI-LAB cluster)
+- `f5-tts` — State-of-the-art TTS (flow matching, voice cloning)
+- `torch` — PyTorch for GPU inference
+- `torchaudio` — Audio processing
+
 ### Optional (Phase 3+)
-- `elevenlabs` — Premium TTS
+- `elevenlabs` — Premium TTS (commercial alternative)
 - `fal-client` — Flux image generation via fal.ai
 - `litellm` — Multi-provider LLM abstraction
 - `redis` + `rq` — Message queue for scaling

@@ -27,7 +27,7 @@ created: "{{date}}"
 
 ## Voice & Narration
 
-- **TTS Provider:** {{edge-tts / elevenlabs / coqui}}
+- **TTS Provider:** {{edge-tts / f5-tts}}
 - **Voice ID:** {{e.g., en-US-GuyNeural}}
 - **Speed:** {{e.g., +10%}}
 - **Custom Pronunciation:** {{any words that need special handling}}

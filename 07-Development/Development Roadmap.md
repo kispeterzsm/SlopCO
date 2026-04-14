@@ -53,11 +53,15 @@ This roadmap is the authoritative plan for what to build and in what order. Deve
 - [ ] Load channel style guide from config
 - [ ] Tests with mocked LLM responses
 
-### Step 1.7: Pipeline — Voiceover (`src/pipeline/voiceover.py`)
-- [ ] edge-tts integration (free, no API key)
-- [ ] Generate audio from script text
-- [ ] Extract word-level timestamps from SRT output
-- [ ] Tests
+### Step 1.7: Pipeline — Voiceover (`src/pipeline/voiceover/`) ✅
+- [x] TTS provider abstraction (`TTSProvider`, `TTSResult`, `VoiceConfig`)
+- [x] F5-TTS provider — SOTA quality, voice cloning, GPU required
+- [x] edge-tts provider — free fallback for dev/testing
+- [x] VoiceoverModule — strips visual cues, resolves provider, synthesizes
+- [x] AAU AI-LAB SLURM integration for GPU cluster jobs
+- [x] Provider registry (channel config selects provider)
+- [x] Word-level timestamps (native for edge-tts, estimated for F5-TTS)
+- [x] Tests (19 passing)
 
 ### Step 1.8: Pipeline — Visuals (`src/pipeline/visuals.py`)
 - [ ] MVP: Pillow-based text-on-colored-background

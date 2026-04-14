@@ -1,0 +1,41 @@
+[project]
+name = "slopco"
+version = "0.1.0"
+description = "AI-managed faceless YouTube content company"
+requires-python = ">=3.12"
+dependencies = [
+    # Core
+    "pydantic>=2.0",
+    "python-dotenv>=1.0",
+    "pyyaml>=6.0",
+
+    # TTS - edge-tts (free fallback)
+    "edge-tts>=6.1",
+
+    # TTS - F5-TTS (SOTA, GPU required)
+    # Install separately on GPU cluster: pip install f5-tts
+    # "f5-tts>=1.0",
+
+    # Audio processing
+    "soundfile>=0.12",
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+gpu = [
+    "f5-tts>=1.0.0",
+    "torch>=2.1",
+    "torchaudio>=2.1",
+]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.4",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
