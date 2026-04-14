@@ -102,17 +102,17 @@ class TestResolveModules:
         assert "voiceover" in PIPELINE_ORDER
         assert PIPELINE_ORDER[-1] == "uploader"
 
-    def test_resolve_test_channel_only_returns_voiceover(self, caplog):
+    def test_resolve_test_channel_returns_scriptwriter_and_voiceover(self, caplog):
         runner = PipelineRunner(channel_id="test-channel")
         with caplog.at_level("WARNING"):
             resolved = runner.resolve_modules()
-        # test-channel configures scriptwriter/visuals/editor/thumbnail but
-        # only voiceover is registered; uploader is "none" and should be silently skipped.
-        assert resolved == ["voiceover"]
-        # Warnings for unregistered configured steps
+        # test-channel configures scriptwriter/voiceover/visuals/editor/thumbnail,
+        # but only scriptwriter + voiceover are registered. uploader="none" is
+        # silently skipped; the rest warn.
+        assert resolved == ["scriptwriter", "voiceover"]
         warning_text = " ".join(r.message for r in caplog.records)
-        assert "scriptwriter" in warning_text
         assert "visuals" in warning_text
+        assert "editor" in warning_text
 
     def test_resolve_skips_none_providers(self):
         runner = PipelineRunner(channel_id="test-channel")
@@ -123,9 +123,21 @@ class TestResolveModules:
         runner = PipelineRunner(channel_id="test-channel", output_dir=tmp_path)
         ctx = runner.build_context(topic="t", keywords=[], script="s")
 
-        # No module_names arg — should auto-resolve. We patch voiceover's
-        # validate_input to short-circuit so we don't actually synthesize audio.
-        called: dict[str, bool] = {}
+        # No module_names arg — should auto-resolve scriptwriter + voiceover.
+        # Stub both so we don't call Claude or synthesize audio.
+        called: list[str] = []
+
+        class StubScriptwriter(PipelineModule):
+            @property
+            def name(self) -> str:
+                return "scriptwriter"
+
+            def validate_input(self, context: PipelineContext) -> bool:
+                return True
+
+            def execute(self, context: PipelineContext) -> PipelineContext:
+                called.append("scriptwriter")
+                return context
 
         class StubVoiceover(PipelineModule):
             @property
@@ -133,18 +145,19 @@ class TestResolveModules:
                 return "voiceover"
 
             def validate_input(self, context: PipelineContext) -> bool:
-                called["validated"] = True
                 return True
 
             def execute(self, context: PipelineContext) -> PipelineContext:
-                called["executed"] = True
+                called.append("voiceover")
                 return context
 
+        register_module("scriptwriter", StubScriptwriter)
         register_module("voiceover", StubVoiceover)
         try:
             runner.run(ctx)
-            assert called == {"validated": True, "executed": True}
+            assert called == ["scriptwriter", "voiceover"]
         finally:
-            # Restore default voiceover registration
+            from src.pipeline.scriptwriter.module import ScriptwriterModule
             from src.pipeline.voiceover.module import VoiceoverModule
+            register_module("scriptwriter", ScriptwriterModule)
             register_module("voiceover", VoiceoverModule)

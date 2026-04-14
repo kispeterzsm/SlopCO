@@ -9,6 +9,10 @@ dependencies = [
     "python-dotenv>=1.0",
     "pyyaml>=6.0",
 
+    # LLM - Scriptwriter providers
+    "anthropic>=0.40",
+    "google-genai>=0.3",
+
     # TTS - edge-tts (free fallback)
     "edge-tts>=6.1",
 

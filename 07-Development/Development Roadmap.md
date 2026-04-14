@@ -48,13 +48,15 @@ This roadmap is the authoritative plan for what to build and in what order. Deve
 - [x] Resolve modules from channel config (PIPELINE_ORDER + `resolve_modules()`)
 - [x] Tests
 
-> **MVP note:** The pipeline centerpoint (runner + registry + vault/config) now lives in `src/pipeline/runner.py` + `src/core/vault.py` + `src/core/config.py`, driven by `scripts/test_voiceover.py` against `03-Channels/test-channel/`. `src/cli.py` (Step 1.10) is still pending. `resolve_modules()` warns and skips steps that are configured in channel config but have no registered module — this is temporary MVP behavior to let voiceover-only runs work before scriptwriter/visuals/editor land.
+> **MVP note:** The pipeline centerpoint (runner + registry + vault/config) now lives in `src/pipeline/runner.py` + `src/core/vault.py` + `src/core/config.py`, driven by `scripts/test_voiceover.py` and `scripts/test_scriptwriter.py` against `03-Channels/test-channel/`. `src/cli.py` (Step 1.10) is still pending. `resolve_modules()` warns and skips steps that are configured in channel config but have no registered module — this is temporary MVP behavior to let partial runs work before visuals/editor land.
 
-### Step 1.6: Pipeline — Scriptwriter (`src/pipeline/scriptwriter.py`)
-- [ ] Claude-based script generation
-- [ ] Parse `[VISUAL: ...]` cues from generated script
-- [ ] Load channel style guide from config
-- [ ] Tests with mocked LLM responses
+### Step 1.6: Pipeline — Scriptwriter (`src/pipeline/scriptwriter/`) ✅
+- [x] Claude-based script generation (ClaudeProvider, lazy anthropic import)
+- [x] Parse `[VISUAL: ...]` cues from generated script (`parse_visual_cues`)
+- [x] Load channel style guide from config (`scriptwriter_config.style_notes`)
+- [x] Provider abstraction (`ScriptwriterProvider` ABC) and registry
+- [x] Registered in `runner._register_defaults()`
+- [x] Tests with mocked LLM responses (24 passing)
 
 ### Step 1.7: Pipeline — Voiceover (`src/pipeline/voiceover/`) ✅
 - [x] TTS provider abstraction (`TTSProvider`, `TTSResult`, `VoiceConfig`)
