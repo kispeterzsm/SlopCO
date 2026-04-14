@@ -16,7 +16,13 @@ from src.pipeline.voiceover.module import (
     register_provider,
     get_provider,
 )
-from src.pipeline.voiceover.providers import TTSProvider, TTSResult, VoiceConfig, WordTimestamp
+from src.pipeline.voiceover.providers import (
+    TTSProvider,
+    TTSResult,
+    VoiceConfig,
+    WordTimestamp,
+    estimate_word_timestamps,
+)
 
 
 # --- Fixtures ---
@@ -188,6 +194,37 @@ class TestWordTimestamp:
         assert ts.word == "hello"
         assert ts.start == 0.0
         assert ts.end == 0.5
+
+
+class TestEstimateWordTimestamps:
+    def test_splits_duration_across_words(self):
+        # "one two three" — 3/3/5 chars → 3/11, 3/11, 5/11 of 11.0s
+        result = estimate_word_timestamps("one two three", total_duration=11.0)
+        assert len(result) == 3
+        assert result[0].word == "one"
+        assert result[0].start == 0.0
+        assert result[0].end == 3.0
+        assert result[1].start == 3.0
+        assert result[1].end == 6.0
+        assert result[2].start == 6.0
+        assert result[2].end == 11.0
+
+    def test_applies_start_offset(self):
+        result = estimate_word_timestamps("a b", total_duration=2.0, start_offset=5.0)
+        assert result[0].start == 5.0
+        assert result[-1].end == 7.0
+
+    def test_empty_text(self):
+        assert estimate_word_timestamps("", total_duration=1.0) == []
+
+    def test_strips_punctuation_for_char_count(self):
+        # "hi, world!" — 2 and 5 chars (punctuation stripped) — total 7
+        result = estimate_word_timestamps("hi, world!", total_duration=7.0)
+        assert len(result) == 2
+        assert result[0].word == "hi,"
+        assert abs(result[0].end - 2.0) < 1e-6
+        assert result[1].word == "world!"
+        assert abs(result[1].end - 7.0) < 1e-6
 
 
 # --- Tests: SLURM integration ---

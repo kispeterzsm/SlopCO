@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-import json
 import logging
-import re
 from pathlib import Path
 
-from src.pipeline.voiceover.providers import TTSProvider, TTSResult, VoiceConfig, WordTimestamp
+from src.pipeline.voiceover.providers import (
+    TTSProvider,
+    TTSResult,
+    VoiceConfig,
+    WordTimestamp,
+    estimate_word_timestamps,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -63,11 +67,17 @@ class EdgeTTSProvider(TTSProvider):
         async for chunk in communicate.stream():
             if chunk["type"] == "audio":
                 audio_chunks.append(chunk["data"])
+            elif chunk["type"] == "SentenceBoundary":
+                start_s = chunk["offset"] / 1e7
+                duration_s = chunk["duration"] / 1e7
+                timestamps.extend(estimate_word_timestamps(
+                    chunk["text"],
+                    total_duration=duration_s,
+                    start_offset=start_s,
+                ))
             elif chunk["type"] == "WordBoundary":
-                offset_ns = chunk["offset"]
-                duration_ns = chunk["duration"]
-                start_s = offset_ns / 1e7
-                end_s = start_s + duration_ns / 1e7
+                start_s = chunk["offset"] / 1e7
+                end_s = start_s + chunk["duration"] / 1e7
                 timestamps.append(WordTimestamp(
                     word=chunk["text"],
                     start=round(start_s, 3),

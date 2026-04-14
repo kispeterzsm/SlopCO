@@ -11,10 +11,14 @@ License: MIT
 from __future__ import annotations
 
 import logging
-import re
 from pathlib import Path
 
-from src.pipeline.voiceover.providers import TTSProvider, TTSResult, VoiceConfig, WordTimestamp
+from src.pipeline.voiceover.providers import (
+    TTSProvider,
+    TTSResult,
+    VoiceConfig,
+    estimate_word_timestamps,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +102,7 @@ class F5TTSProvider(TTSProvider):
         info = sf.info(str(output_path))
         duration = info.duration
 
-        timestamps = _estimate_timestamps(text, duration)
+        timestamps = estimate_word_timestamps(text, duration)
 
         logger.info("F5-TTS synthesis complete: %.1fs audio at %dHz", duration, sample_rate)
 
@@ -108,31 +112,3 @@ class F5TTSProvider(TTSProvider):
             sample_rate=sample_rate,
             duration=duration,
         )
-
-
-def _estimate_timestamps(text: str, total_duration: float) -> list[WordTimestamp]:
-    """Estimate word-level timestamps proportional to word length.
-
-    F5-TTS does not natively output word-level timestamps, so we estimate
-    based on character count. For precise timestamps, run a forced alignment
-    tool (e.g., whisperx) as a post-processing step.
-    """
-    words = text.split()
-    if not words:
-        return []
-
-    char_counts = [len(re.sub(r"[^\w]", "", w)) or 1 for w in words]
-    total_chars = sum(char_counts)
-
-    timestamps = []
-    current_time = 0.0
-    for word, chars in zip(words, char_counts):
-        word_duration = (chars / total_chars) * total_duration
-        timestamps.append(WordTimestamp(
-            word=word,
-            start=round(current_time, 3),
-            end=round(current_time + word_duration, 3),
-        ))
-        current_time += word_duration
-
-    return timestamps
