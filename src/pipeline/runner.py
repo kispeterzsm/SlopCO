@@ -11,10 +11,24 @@ import logging
 from datetime import datetime
 from pathlib import Path
 
-from src.core.config import default_vault_root, load_channel_config
+from src.core.config import default_vault_root, load_channel_config, load_env
 from src.pipeline.base import PipelineContext, PipelineModule
 
 logger = logging.getLogger(__name__)
+
+
+# Canonical pipeline step order. Each entry is both a channel-config field
+# name (on PipelineStepsConfig) and a registry key for the step's module.
+# Modules that aren't registered yet are skipped with a warning — this lets
+# the backfill land before scriptwriter/visuals/editor modules exist.
+PIPELINE_ORDER = [
+    "scriptwriter",
+    "voiceover",
+    "visuals",
+    "editor",
+    "thumbnail",
+    "uploader",
+]
 
 
 # --- Module registry ---
@@ -61,6 +75,7 @@ class PipelineRunner:
     ) -> None:
         self.channel_id = channel_id
         self.vault_root = vault_root or default_vault_root()
+        load_env(vault_root=self.vault_root)
         self.channel_config = load_channel_config(channel_id, vault_root=self.vault_root)
         self.output_dir = output_dir or (self.vault_root / "output" / channel_id)
 
@@ -83,12 +98,42 @@ class PipelineRunner:
             script=script,
         )
 
+    def resolve_modules(self) -> list[str]:
+        """Derive the module list from channel config, in PIPELINE_ORDER.
+
+        Skips steps whose provider is None or "none". Skips (with a warning)
+        steps that are configured but not yet registered — this is MVP
+        behavior to let voiceover-only runs work before scriptwriter and
+        visuals modules land.
+        """
+        resolved: list[str] = []
+        for step in PIPELINE_ORDER:
+            provider = getattr(self.channel_config.pipeline, step, None)
+            if provider is None or provider == "none":
+                continue
+            if step not in _MODULES:
+                logger.warning(
+                    "Step '%s' is configured (provider='%s') but no module is registered. Skipping.",
+                    step,
+                    provider,
+                )
+                continue
+            resolved.append(step)
+        return resolved
+
     def run(
         self,
-        module_names: list[str],
         context: PipelineContext,
+        module_names: list[str] | None = None,
     ) -> PipelineContext:
-        """Run the named modules in sequence, threading the context through."""
+        """Run the named modules in sequence, threading the context through.
+
+        If module_names is None, resolves the list from channel config via
+        resolve_modules().
+        """
+        if module_names is None:
+            module_names = self.resolve_modules()
+
         for name in module_names:
             module = get_module(name)
             if not module.validate_input(context):

@@ -6,6 +6,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from src.core.config import ChannelConfig
+
 
 @dataclass
 class PipelineContext:
@@ -16,7 +18,7 @@ class PipelineContext:
     topic: str
     keywords: list[str]
     output_dir: Path
-    channel_config: dict
+    channel_config: ChannelConfig
 
     script: str | None = None
     voiceover_path: Path | None = None

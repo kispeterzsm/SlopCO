@@ -34,7 +34,7 @@ def main() -> None:
         keywords=["test", "voiceover"],
         script=TEST_SCRIPT,
     )
-    result = runner.run(["voiceover"], ctx)
+    result = runner.run(ctx)
 
     print()
     print(f"audio:  {result.voiceover_path}")

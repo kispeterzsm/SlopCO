@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from src.core.config import ChannelConfig
 from src.pipeline.base import PipelineContext
 from src.pipeline.voiceover.module import (
     VoiceoverModule,
@@ -34,18 +35,21 @@ def make_context(
     voiceover_provider: str = "edge-tts",
 ) -> PipelineContext:
     output = tmp_path or Path("/tmp/test-output")
+    channel_config = ChannelConfig(
+        channel_id="test-channel",
+        channel_name="Test Channel",
+        pipeline={
+            "voiceover": voiceover_provider,
+            "voiceover_config": {"voice": "en-US-GuyNeural", "speed": "+10%"},
+        },
+    )
     return PipelineContext(
         channel_id="test-channel",
         video_id="test-video-001",
         topic="Test Topic",
         keywords=["test"],
         output_dir=output,
-        channel_config={
-            "pipeline": {
-                "voiceover": voiceover_provider,
-                "voiceover_config": {"voice": "en-US-GuyNeural", "speed": "+10%"},
-            }
-        },
+        channel_config=channel_config,
         script=script,
     )
 

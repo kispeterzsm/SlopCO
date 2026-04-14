@@ -8,6 +8,7 @@ import pytest
 
 from src.pipeline.base import PipelineContext, PipelineModule
 from src.pipeline.runner import (
+    PIPELINE_ORDER,
     PipelineRunner,
     get_module,
     register_module,
@@ -49,7 +50,7 @@ class TestPipelineRunner:
     def test_loads_test_channel_config(self):
         runner = PipelineRunner(channel_id="test-channel")
         assert runner.channel_id == "test-channel"
-        assert runner.channel_config["pipeline"]["voiceover"] == "edge-tts"
+        assert runner.channel_config.pipeline.voiceover == "edge-tts"
         assert runner.output_dir.name == "test-channel"
 
     def test_build_context(self):
@@ -71,7 +72,7 @@ class TestPipelineRunner:
         runner = PipelineRunner(channel_id="test-channel", output_dir=tmp_path)
         ctx = runner.build_context(topic="t", keywords=[], script="s")
 
-        result = runner.run(["fake-runner"], ctx)
+        result = runner.run(ctx, ["fake-runner"])
 
         assert result.metadata.get("fake_ran") is True
 
@@ -92,4 +93,58 @@ class TestPipelineRunner:
         ctx = runner.build_context(topic="t", keywords=[], script="s")
 
         with pytest.raises(ValueError, match="validate_input failed"):
-            runner.run(["rejector"], ctx)
+            runner.run(ctx, ["rejector"])
+
+
+class TestResolveModules:
+    def test_pipeline_order_constant(self):
+        assert PIPELINE_ORDER[0] == "scriptwriter"
+        assert "voiceover" in PIPELINE_ORDER
+        assert PIPELINE_ORDER[-1] == "uploader"
+
+    def test_resolve_test_channel_only_returns_voiceover(self, caplog):
+        runner = PipelineRunner(channel_id="test-channel")
+        with caplog.at_level("WARNING"):
+            resolved = runner.resolve_modules()
+        # test-channel configures scriptwriter/visuals/editor/thumbnail but
+        # only voiceover is registered; uploader is "none" and should be silently skipped.
+        assert resolved == ["voiceover"]
+        # Warnings for unregistered configured steps
+        warning_text = " ".join(r.message for r in caplog.records)
+        assert "scriptwriter" in warning_text
+        assert "visuals" in warning_text
+
+    def test_resolve_skips_none_providers(self):
+        runner = PipelineRunner(channel_id="test-channel")
+        # uploader is "none" in test-channel config — must not warn or resolve
+        assert "uploader" not in runner.resolve_modules()
+
+    def test_run_without_explicit_module_list(self, tmp_path: Path):
+        runner = PipelineRunner(channel_id="test-channel", output_dir=tmp_path)
+        ctx = runner.build_context(topic="t", keywords=[], script="s")
+
+        # No module_names arg — should auto-resolve. We patch voiceover's
+        # validate_input to short-circuit so we don't actually synthesize audio.
+        called: dict[str, bool] = {}
+
+        class StubVoiceover(PipelineModule):
+            @property
+            def name(self) -> str:
+                return "voiceover"
+
+            def validate_input(self, context: PipelineContext) -> bool:
+                called["validated"] = True
+                return True
+
+            def execute(self, context: PipelineContext) -> PipelineContext:
+                called["executed"] = True
+                return context
+
+        register_module("voiceover", StubVoiceover)
+        try:
+            runner.run(ctx)
+            assert called == {"validated": True, "executed": True}
+        finally:
+            # Restore default voiceover registration
+            from src.pipeline.voiceover.module import VoiceoverModule
+            register_module("voiceover", VoiceoverModule)

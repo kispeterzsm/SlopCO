@@ -1,14 +1,10 @@
-"""Vault helpers — parse Obsidian notes (YAML frontmatter + markdown body).
-
-Minimal surface for MVP: only the pieces needed to load a channel config.
-The full helper set (write_note, find_notes, create_from_template, ...)
-comes later — see 07-Development/Development Roadmap.md Step 1.2.
-"""
+"""Vault helpers — read and write Obsidian notes (YAML frontmatter + markdown body)."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -57,3 +53,88 @@ def extract_yaml_block(body: str, required_key: str | None = None) -> dict:
 
     hint = f" containing '{required_key}'" if required_key else ""
     raise ValueError(f"No yaml code block{hint} found in body")
+
+
+def write_note(path: Path, frontmatter: dict, body: str) -> None:
+    """Write a note with YAML frontmatter + markdown body.
+
+    Empty frontmatter writes the body only, no fence block.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    if frontmatter:
+        fm_text = yaml.safe_dump(frontmatter, sort_keys=False).rstrip()
+        text = f"---\n{fm_text}\n---\n\n{body}"
+    else:
+        text = body
+
+    path.write_text(text, encoding="utf-8")
+
+
+def update_frontmatter(path: Path, updates: dict) -> None:
+    """Merge updates into a note's frontmatter (shallow), preserving body."""
+    frontmatter, body = read_note(path)
+    merged = {**frontmatter, **updates}
+    write_note(path, merged, body)
+
+
+def append_to_note(path: Path, content: str) -> None:
+    """Append content to a note. Does not re-serialize frontmatter."""
+    path = Path(path)
+    existing = path.read_text(encoding="utf-8") if path.exists() else ""
+    if existing and not existing.endswith("\n"):
+        existing += "\n"
+    path.write_text(existing + content, encoding="utf-8")
+
+
+def find_notes(
+    folder: Path,
+    **filters: Any,
+) -> list[tuple[Path, dict, str]]:
+    """Query notes under folder by frontmatter fields.
+
+    Returns a list of (path, frontmatter, body) tuples for notes whose
+    frontmatter matches all filter kwargs. Scalar filters use equality;
+    if a frontmatter value is a list, the filter matches when the value
+    is in that list (useful for `tags`).
+    """
+    results: list[tuple[Path, dict, str]] = []
+    for note_path in sorted(Path(folder).rglob("*.md")):
+        try:
+            frontmatter, body = read_note(note_path)
+        except ValueError:
+            continue
+
+        if all(_frontmatter_matches(frontmatter, key, value) for key, value in filters.items()):
+            results.append((note_path, frontmatter, body))
+    return results
+
+
+def _frontmatter_matches(frontmatter: dict, key: str, expected: Any) -> bool:
+    if key not in frontmatter:
+        return False
+    actual = frontmatter[key]
+    if isinstance(actual, list):
+        return expected in actual
+    return actual == expected
+
+
+def create_from_template(
+    template_path: Path,
+    destination: Path,
+    variables: dict[str, Any],
+) -> None:
+    """Scaffold a new note from a template, substituting {{var}} placeholders.
+
+    Templater `<% tp.* %>` tokens are left untouched — those are for
+    Obsidian's interactive use, not Python agents.
+    """
+    template_text = Path(template_path).read_text(encoding="utf-8")
+    rendered = template_text
+    for key, value in variables.items():
+        rendered = rendered.replace(f"{{{{{key}}}}}", str(value))
+
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(rendered, encoding="utf-8")

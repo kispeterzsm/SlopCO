@@ -23,17 +23,17 @@ This roadmap is the authoritative plan for what to build and in what order. Deve
 **The foundation everything depends on.**
 - [x] `read_note(path) -> (frontmatter, body)` — parse YAML frontmatter + markdown
 - [x] `extract_yaml_block(body, required_key)` — parse fenced yaml blocks (MVP add)
-- [ ] `write_note(path, frontmatter, body)` — write with proper YAML + markdown formatting
-- [ ] `update_frontmatter(path, updates)` — partial frontmatter update without touching body
-- [ ] `append_to_note(path, content)` — append without disturbing existing content
-- [ ] `find_notes(folder, **filters)` — query notes by frontmatter fields
-- [ ] `create_from_template(template, destination, variables)` — variable substitution
+- [x] `write_note(path, frontmatter, body)` — write with proper YAML + markdown formatting
+- [x] `update_frontmatter(path, updates)` — partial frontmatter update without touching body
+- [x] `append_to_note(path, content)` — append without disturbing existing content
+- [x] `find_notes(folder, **filters)` — query notes by frontmatter fields
+- [x] `create_from_template(template, destination, variables)` — variable substitution
 - [x] Tests for implemented functions
 
 ### Step 1.3: Core — Config (`src/core/config.py`)
-- [ ] Load `.env` via python-dotenv
-- [x] Load channel config from vault (Channel Config.md → dict)
-- [ ] Pydantic models for config validation
+- [x] Load `.env` via python-dotenv
+- [x] Load channel config from vault (Channel Config.md → ChannelConfig model)
+- [x] Pydantic models for config validation
 - [x] Tests
 
 ### Step 1.4: Pipeline — Base (`src/pipeline/base.py`)
@@ -45,10 +45,10 @@ This roadmap is the authoritative plan for what to build and in what order. Deve
 ### Step 1.5: Pipeline — Registry (`src/pipeline/registry.py`)
 - [x] Module registry (maps provider names → classes) — lives in `src/pipeline/runner.py` for MVP
 - [x] Explicit registration (`register_module` / `get_module`)
-- [ ] Resolve modules from channel config (currently caller passes module names)
+- [x] Resolve modules from channel config (PIPELINE_ORDER + `resolve_modules()`)
 - [x] Tests
 
-> **MVP note:** The pipeline centerpoint (runner + registry + minimal vault/config loader) landed as a single unit in `src/pipeline/runner.py` + `src/core/vault.py` + `src/core/config.py`, driven by `scripts/test_voiceover.py` against `03-Channels/test-channel/`. Full vault surface, pydantic validation, `.env` loading, and the real `src/cli.py` (Step 1.10) are still pending.
+> **MVP note:** The pipeline centerpoint (runner + registry + vault/config) now lives in `src/pipeline/runner.py` + `src/core/vault.py` + `src/core/config.py`, driven by `scripts/test_voiceover.py` against `03-Channels/test-channel/`. `src/cli.py` (Step 1.10) is still pending. `resolve_modules()` warns and skips steps that are configured in channel config but have no registered module — this is temporary MVP behavior to let voiceover-only runs work before scriptwriter/visuals/editor land.
 
 ### Step 1.6: Pipeline — Scriptwriter (`src/pipeline/scriptwriter.py`)
 - [ ] Claude-based script generation

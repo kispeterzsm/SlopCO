@@ -106,12 +106,11 @@ class VoiceoverModule(PipelineModule):
         if self._provider is not None:
             return self._provider
 
-        provider_name = context.channel_config.get("pipeline", {}).get("voiceover", "edge-tts")
-        return get_provider(provider_name)
+        return get_provider(context.channel_config.pipeline.voiceover)
 
     def _build_voice_config(self, context: PipelineContext) -> VoiceConfig:
         """Build VoiceConfig from channel config."""
-        vo_config = context.channel_config.get("pipeline", {}).get("voiceover_config", {})
+        vo_config = context.channel_config.pipeline.voiceover_config
 
         voice_id = vo_config.get("voice", "default")
         speed = _parse_speed(vo_config.get("speed", "1.0"))
