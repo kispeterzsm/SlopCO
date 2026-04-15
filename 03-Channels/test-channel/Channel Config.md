@@ -54,6 +54,8 @@ pipeline:
   visuals_config:
     style: "solid color background"
     aspect_ratio: "16:9"
+    resolution: "1280x720"
+    palette: ["#000000"]
   editor: ffmpeg-default
   editor_config:
     resolution: "1280x720"

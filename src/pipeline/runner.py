@@ -51,9 +51,11 @@ def get_module(name: str) -> PipelineModule:
 
 def _register_defaults() -> None:
     from src.pipeline.scriptwriter.module import ScriptwriterModule
+    from src.pipeline.visuals.module import VisualsModule
     from src.pipeline.voiceover.module import VoiceoverModule
     register_module("scriptwriter", ScriptwriterModule)
     register_module("voiceover", VoiceoverModule)
+    register_module("visuals", VisualsModule)
 
 
 _register_defaults()

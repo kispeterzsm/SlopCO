@@ -23,6 +23,9 @@ dependencies = [
     # Audio processing
     "soundfile>=0.12",
     "numpy>=1.26",
+
+    # Visuals - Pillow (MVP placeholder provider)
+    "pillow>=10.0",
 ]
 
 [project.optional-dependencies]

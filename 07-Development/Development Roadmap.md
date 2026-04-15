@@ -68,11 +68,14 @@ This roadmap is the authoritative plan for what to build and in what order. Deve
 - [x] Word-level timestamps (native for edge-tts, estimated for F5-TTS)
 - [x] Tests (19 passing)
 
-### Step 1.8: Pipeline — Visuals (`src/pipeline/visuals.py`)
-- [ ] MVP: Pillow-based text-on-colored-background
-- [ ] Parse visual cues and generate one image per cue
-- [ ] Match channel color palette from config
-- [ ] Tests
+### Step 1.8: Pipeline — Visuals (`src/pipeline/visuals/`) ✅
+- [x] MVP: Pillow-based text-on-colored-background (`PlaceholderProvider`)
+- [x] Parse visual cues and generate one image per cue
+- [x] Match channel color palette from config (`visuals_config.palette`)
+- [x] `assign_cue_timings` enriches cues with `timestamp_start`/`timestamp_end` from voiceover
+- [x] Provider abstraction (`VisualsProvider` ABC) and registry
+- [x] Registered in `runner._register_defaults()`
+- [x] Tests (23 passing)
 
 ### Step 1.9: Pipeline — Editor (`src/pipeline/editor.py`)
 - [ ] ffmpeg-based video assembly
