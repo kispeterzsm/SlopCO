@@ -106,12 +106,10 @@ class TestResolveModules:
         runner = PipelineRunner(channel_id="test-channel")
         with caplog.at_level("WARNING"):
             resolved = runner.resolve_modules()
-        # test-channel configures scriptwriter/voiceover/visuals/editor/thumbnail,
-        # but only scriptwriter + voiceover + visuals are registered. editor and
-        # thumbnail warn; uploader="none" is silently skipped.
-        assert resolved == ["scriptwriter", "voiceover", "visuals"]
+        # test-channel configures scriptwriter/voiceover/visuals/editor/thumbnail.
+        # thumbnail is not registered yet so it warns; uploader="none" is silently skipped.
+        assert resolved == ["scriptwriter", "voiceover", "visuals", "editor"]
         warning_text = " ".join(r.message for r in caplog.records)
-        assert "editor" in warning_text
         assert "thumbnail" in warning_text
 
     def test_resolve_skips_none_providers(self):
@@ -123,8 +121,8 @@ class TestResolveModules:
         runner = PipelineRunner(channel_id="test-channel", output_dir=tmp_path)
         ctx = runner.build_context(topic="t", keywords=[], script="s")
 
-        # No module_names arg — should auto-resolve scriptwriter + voiceover + visuals.
-        # Stub all three so we don't call Claude, synthesize audio, or render images.
+        # No module_names arg — should auto-resolve all registered steps.
+        # Stub them so we don't call real providers.
         called: list[str] = []
 
         class StubScriptwriter(PipelineModule):
@@ -163,16 +161,31 @@ class TestResolveModules:
                 called.append("visuals")
                 return context
 
+        class StubEditor(PipelineModule):
+            @property
+            def name(self) -> str:
+                return "editor"
+
+            def validate_input(self, context: PipelineContext) -> bool:
+                return True
+
+            def execute(self, context: PipelineContext) -> PipelineContext:
+                called.append("editor")
+                return context
+
         register_module("scriptwriter", StubScriptwriter)
         register_module("voiceover", StubVoiceover)
         register_module("visuals", StubVisuals)
+        register_module("editor", StubEditor)
         try:
             runner.run(ctx)
-            assert called == ["scriptwriter", "voiceover", "visuals"]
+            assert called == ["scriptwriter", "voiceover", "visuals", "editor"]
         finally:
+            from src.pipeline.editor.module import EditorModule
             from src.pipeline.scriptwriter.module import ScriptwriterModule
             from src.pipeline.visuals.module import VisualsModule
             from src.pipeline.voiceover.module import VoiceoverModule
             register_module("scriptwriter", ScriptwriterModule)
             register_module("voiceover", VoiceoverModule)
             register_module("visuals", VisualsModule)
+            register_module("editor", EditorModule)

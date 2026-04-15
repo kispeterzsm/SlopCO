@@ -1,0 +1,12 @@
+services:
+  slopco:
+    build: .
+    image: slopco:latest
+    working_dir: /workspace
+    env_file: .env
+    volumes:
+      - .:/workspace
+      - slopco-pip-cache:/root/.cache/pip
+
+volumes:
+  slopco-pip-cache:

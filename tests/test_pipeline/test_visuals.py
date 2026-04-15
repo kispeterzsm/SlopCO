@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 
 from src.core.config import ChannelConfig
+from src.pipeline._utils import parse_resolution
 from src.pipeline.base import PipelineContext
-from src.pipeline.visuals.module import VisualsModule, _parse_resolution
+from src.pipeline.visuals.module import VisualsModule
 from src.pipeline.visuals.providers import (
     VisualConfig,
     VisualRequest,
@@ -117,15 +118,15 @@ class TestAssignCueTimings:
             {"word": "zeta", "start": 2.5, "end": 3.0},
         ]
         result = assign_cue_timings(cues, script, timestamps)
-        # First cue appears after "alpha beta" → 2 words in → timestamps[2].start
-        assert result[0]["timestamp_start"] == 1.0
+        # First cue is always snapped to 0.0 so the video covers intro narration.
+        assert result[0]["timestamp_start"] == 0.0
         # Second cue appears after 5 words total → timestamps[5].start
         assert result[0]["timestamp_end"] == 2.5
         assert result[1]["timestamp_start"] == 2.5
         # Last cue ends at last word's end
         assert result[1]["timestamp_end"] == 3.0
 
-    def test_cue_at_start_uses_first_word(self):
+    def test_cue_at_start_snaps_to_zero(self):
         script = "[VISUAL: opener] hello world"
         cues = [{"index": 0, "description": "opener"}]
         timestamps = [
@@ -133,8 +134,31 @@ class TestAssignCueTimings:
             {"word": "world", "start": 0.5, "end": 1.0},
         ]
         result = assign_cue_timings(cues, script, timestamps)
-        assert result[0]["timestamp_start"] == 0.1
+        assert result[0]["timestamp_start"] == 0.0
         assert result[0]["timestamp_end"] == 1.0
+
+    def test_first_cue_always_starts_at_zero(self):
+        """Even when the first [VISUAL: ...] marker sits well into the narration,
+        cue 0 must start at 0.0 so the ffmpeg concat spans the full audio and
+        -shortest doesn't trim the intro tail."""
+        script = "alpha beta gamma delta [VISUAL: first] epsilon [VISUAL: second] zeta"
+        cues = [
+            {"index": 0, "description": "first"},
+            {"index": 1, "description": "second"},
+        ]
+        timestamps = [
+            {"word": "alpha", "start": 0.0, "end": 1.0},
+            {"word": "beta", "start": 1.0, "end": 2.0},
+            {"word": "gamma", "start": 2.0, "end": 3.0},
+            {"word": "delta", "start": 3.0, "end": 4.0},
+            {"word": "epsilon", "start": 4.0, "end": 5.0},
+            {"word": "zeta", "start": 5.0, "end": 6.0},
+        ]
+        result = assign_cue_timings(cues, script, timestamps)
+        assert result[0]["timestamp_start"] == 0.0
+        # Total duration covered must equal full audio (0 → last word end).
+        total = result[-1]["timestamp_end"] - result[0]["timestamp_start"]
+        assert total == 6.0
 
     def test_cue_at_end_uses_last_word_end(self):
         script = "hello world [VISUAL: outro]"
@@ -144,8 +168,8 @@ class TestAssignCueTimings:
             {"word": "world", "start": 0.5, "end": 1.0},
         ]
         result = assign_cue_timings(cues, script, timestamps)
-        # Word position (2) is clamped to last index → last word's start
-        assert result[0]["timestamp_start"] == 0.5
+        # First-and-only cue snaps to 0.0; end is last word's end.
+        assert result[0]["timestamp_start"] == 0.0
         assert result[0]["timestamp_end"] == 1.0
 
     def test_preserves_index_and_description(self):
@@ -251,26 +275,26 @@ class TestVisualsModule:
             module.execute(ctx)
 
 
-# --- Tests: _parse_resolution ---
+# --- Tests: parse_resolution ---
 
 
 class TestParseResolution:
     def test_default_when_none(self):
-        assert _parse_resolution(None) == (1280, 720)
+        assert parse_resolution(None) == (1280, 720)
 
     def test_string_format(self):
-        assert _parse_resolution("1920x1080") == (1920, 1080)
+        assert parse_resolution("1920x1080") == (1920, 1080)
 
     def test_string_with_spaces(self):
-        assert _parse_resolution(" 1280 x 720 ") == (1280, 720)
+        assert parse_resolution(" 1280 x 720 ") == (1280, 720)
 
     def test_list_or_tuple(self):
-        assert _parse_resolution([640, 360]) == (640, 360)
-        assert _parse_resolution((800, 450)) == (800, 450)
+        assert parse_resolution([640, 360]) == (640, 360)
+        assert parse_resolution((800, 450)) == (800, 450)
 
     def test_invalid_raises(self):
         with pytest.raises(ValueError):
-            _parse_resolution("not-a-resolution")
+            parse_resolution("not-a-resolution")
 
 
 # --- Tests: PlaceholderProvider (real Pillow) ---

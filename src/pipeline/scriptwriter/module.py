@@ -79,10 +79,15 @@ class ScriptwriterModule(PipelineModule):
         context.script = result.script
         context.visual_cues = result.visual_cues
 
+        script_path = context.output_dir / context.video_id / "script.txt"
+        script_path.parent.mkdir(parents=True, exist_ok=True)
+        script_path.write_text(result.script, encoding="utf-8")
+
         logger.info(
-            "Scriptwriter complete: %d chars, %d visual cues",
+            "Scriptwriter complete: %d chars, %d visual cues (saved to %s)",
             len(result.script),
             len(result.visual_cues),
+            script_path,
         )
         return context
 

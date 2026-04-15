@@ -174,6 +174,19 @@ class TestScriptwriterModule:
         assert result_ctx.visual_cues[0]["description"] == "opening shot of a robot"
         assert result_ctx.visual_cues[1]["description"] == "cut to closing card"
 
+    def test_execute_persists_script_to_disk(self, tmp_path: Path):
+        ctx = make_context(topic="Rockets", tmp_path=tmp_path)
+        provider = FakeScriptwriterProvider()
+        module = ScriptwriterModule(provider=provider)
+
+        module.execute(ctx)
+
+        script_path = tmp_path / ctx.video_id / "script.txt"
+        assert script_path.exists()
+        assert script_path.read_text(encoding="utf-8") == ctx.script
+        # Full raw script must be kept verbatim, [VISUAL: ...] markers included.
+        assert "[VISUAL:" in script_path.read_text(encoding="utf-8")
+
     def test_execute_passes_config_into_request(self, tmp_path: Path):
         ctx = make_context(
             topic="Black holes",

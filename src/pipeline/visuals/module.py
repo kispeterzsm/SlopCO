@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from src.pipeline._utils import parse_resolution
 from src.pipeline.base import PipelineContext, PipelineModule
 from src.pipeline.visuals.providers import (
     VisualConfig,
@@ -77,7 +78,7 @@ class VisualsModule(PipelineModule):
 
         style = str(raw.get("style", ""))
         aspect_ratio = str(raw.get("aspect_ratio", "16:9"))
-        resolution = _parse_resolution(raw.get("resolution"))
+        resolution = parse_resolution(raw.get("resolution"))
         palette = list(raw.get("palette") or [])
 
         return VisualConfig(
@@ -88,15 +89,3 @@ class VisualsModule(PipelineModule):
             extra=dict(raw),
         )
 
-
-def _parse_resolution(value) -> tuple[int, int]:
-    if value is None:
-        return (1280, 720)
-    if isinstance(value, (tuple, list)) and len(value) == 2:
-        return (int(value[0]), int(value[1]))
-    text = str(value).lower().replace(" ", "")
-    for sep in ("x", "×", ","):
-        if sep in text:
-            w, h = text.split(sep, 1)
-            return (int(w), int(h))
-    raise ValueError(f"Cannot parse resolution: {value!r}")

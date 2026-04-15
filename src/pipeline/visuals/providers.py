@@ -124,6 +124,11 @@ def assign_cue_timings(
             start = i * _FALLBACK_CUE_SECONDS
             end = start + _FALLBACK_CUE_SECONDS
 
+        # The first cue must cover the intro narration: otherwise the video
+        # concat starts at cue[0].start and -shortest trims the audio tail.
+        if i == 0:
+            start = 0.0
+
         enriched.append(
             {
                 "index": cue["index"],

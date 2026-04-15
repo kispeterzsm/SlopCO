@@ -41,9 +41,9 @@ uploaded. CPU-only configuration so it can run on any dev machine.
 
 ```yaml
 pipeline:
-  scriptwriter: claude
+  scriptwriter: gemini
   scriptwriter_config:
-    model: claude-sonnet-4-6
+    model: gemini-2.5-flash
     max_tokens: 1000
     style_notes: "Short, clear sentences. Smoke-test content only."
   voiceover: edge-tts
