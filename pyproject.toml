@@ -26,6 +26,9 @@ dependencies = [
 
     # Visuals - Pillow (MVP placeholder provider)
     "pillow>=10.0",
+
+    # HTTP client — stock media providers (Pexels)
+    "httpx>=0.27",
 ]
 
 [project.optional-dependencies]

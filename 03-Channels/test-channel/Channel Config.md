@@ -50,7 +50,7 @@ pipeline:
   voiceover_config:
     voice: en-US-AndrewMultilingualNeural
     speed: "+0%"
-  visuals: placeholder
+  visuals: pexels
   visuals_config:
     style: "solid color background"
     aspect_ratio: "16:9"

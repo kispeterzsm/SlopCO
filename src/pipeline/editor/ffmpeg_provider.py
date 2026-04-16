@@ -86,12 +86,15 @@ class FFmpegDefaultProvider(EditorProvider):
         durations = self._cue_durations(request, fps)
 
         for path, dur in zip(request.visual_paths, durations):
-            argv += [
-                "-framerate", str(fps),
-                "-loop", "1",
-                "-t", f"{dur:.3f}",
-                "-i", str(path),
-            ]
+            if cfg.ken_burns:
+                argv += ["-i", str(path)]
+            else:
+                argv += [
+                    "-framerate", str(fps),
+                    "-loop", "1",
+                    "-t", f"{dur:.3f}",
+                    "-i", str(path),
+                ]
 
         argv += ["-i", str(request.voiceover_path)]
         audio_idx = len(request.visual_paths)
@@ -136,21 +139,25 @@ class FFmpegDefaultProvider(EditorProvider):
         for i in range(num_visuals):
             dur = durations[i]
             total_frames = max(1, round(dur * fps))
-            base = (
-                f"[{i}:v]fps={fps},"
-                f"scale={width}:{height}:{_SCALE_FLAGS},"
-                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,"
-                f"setsar=1"
-            )
             if ken_burns:
                 denom = max(1, total_frames - 1)
                 zoom_expr = f"1+{_ZOOM_MAX - 1:.3f}*on/{denom}"
-                base += (
-                    f",zoompan=z='{zoom_expr}':d=1"
+                chain = (
+                    f"[{i}:v]scale={width}:{height}:{_SCALE_FLAGS},"
+                    f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,"
+                    f"setsar=1,"
+                    f"zoompan=z='{zoom_expr}':d={total_frames}"
                     f":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
                     f":s={width}x{height}:fps={fps}"
                 )
-            chains.append(f"{base}[v{i}]")
+            else:
+                chain = (
+                    f"[{i}:v]fps={fps},"
+                    f"scale={width}:{height}:{_SCALE_FLAGS},"
+                    f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,"
+                    f"setsar=1"
+                )
+            chains.append(f"{chain}[v{i}]")
 
         concat_inputs = "".join(f"[v{i}]" for i in range(num_visuals))
         chains.append(f"{concat_inputs}concat=n={num_visuals}:v=1:a=0[vc]")

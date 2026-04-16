@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -362,3 +363,217 @@ class TestPlaceholderProvider:
         req = self._make_request(tmp_path, description=long_text)
         result = provider.generate(req)
         assert result.image_path.exists()
+
+
+# --- Tests: PexelsStockProvider ---
+
+
+def _make_pexels_request(tmp_path: Path, index: int = 0, description: str = "mountain landscape"):
+    return VisualRequest(
+        index=index,
+        description=description,
+        output_path=tmp_path / "channel" / "video" / "visuals" / f"visual_{index:03d}.png",
+        config=VisualConfig(resolution=(320, 180)),
+    )
+
+
+def _fake_search_response(photo_id: int = 42) -> dict:
+    """Minimal Pexels search API response with one photo."""
+    return {
+        "photos": [
+            {
+                "id": photo_id,
+                "src": {
+                    "original": f"https://images.pexels.com/photos/{photo_id}/original.jpeg",
+                    "large2x": f"https://images.pexels.com/photos/{photo_id}/large2x.jpeg",
+                    "large": f"https://images.pexels.com/photos/{photo_id}/large.jpeg",
+                },
+            }
+        ]
+    }
+
+
+def _fake_image_bytes(width: int = 640, height: int = 480) -> bytes:
+    """A tiny valid JPEG for mocking download responses."""
+    from PIL import Image
+    import io
+
+    img = Image.new("RGB", (width, height), (100, 150, 200))
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+class TestPexelsStockProvider:
+    def test_is_available_with_key(self, monkeypatch):
+        from src.pipeline.visuals.stock_provider import PexelsStockProvider
+
+        monkeypatch.setenv("PEXELS_API_KEY", "test-key-123")
+        assert PexelsStockProvider().is_available() is True
+
+    def test_is_available_without_key(self, monkeypatch):
+        from src.pipeline.visuals.stock_provider import PexelsStockProvider
+
+        monkeypatch.delenv("PEXELS_API_KEY", raising=False)
+        assert PexelsStockProvider().is_available() is False
+
+    def test_generate_downloads_and_resizes(self, tmp_path, monkeypatch):
+        from src.pipeline.visuals.stock_provider import PexelsStockProvider
+
+        monkeypatch.setenv("PEXELS_API_KEY", "test-key")
+        req = _make_pexels_request(tmp_path)
+
+        search_resp = MagicMock()
+        search_resp.status_code = 200
+        search_resp.json.return_value = _fake_search_response(42)
+        search_resp.headers = {"X-Ratelimit-Remaining": "190"}
+
+        download_resp = MagicMock()
+        download_resp.status_code = 200
+        download_resp.content = _fake_image_bytes()
+        download_resp.raise_for_status = MagicMock()
+
+        import httpx
+
+        def mock_get(url, **kwargs):
+            if "api.pexels.com" in url:
+                return search_resp
+            return download_resp
+
+        monkeypatch.setattr(httpx, "get", mock_get)
+        result = PexelsStockProvider().generate(req)
+
+        assert result.image_path.exists()
+        assert result.image_path == req.output_path
+
+        from PIL import Image
+
+        with Image.open(result.image_path) as img:
+            assert img.size == (320, 180)
+
+    def test_generate_falls_back_on_empty_search(self, tmp_path, monkeypatch):
+        from src.pipeline.visuals.stock_provider import PexelsStockProvider
+
+        monkeypatch.setenv("PEXELS_API_KEY", "test-key")
+        req = _make_pexels_request(tmp_path, description="xyzzy_nonexistent_query_12345")
+
+        empty_resp = MagicMock()
+        empty_resp.status_code = 200
+        empty_resp.json.return_value = {"photos": []}
+        empty_resp.headers = {"X-Ratelimit-Remaining": "190"}
+
+        import httpx
+
+        monkeypatch.setattr(httpx, "get", lambda url, **kwargs: empty_resp)
+        result = PexelsStockProvider().generate(req)
+
+        # Should still produce a valid image (placeholder fallback)
+        assert result.image_path.exists()
+
+    def test_generate_falls_back_on_http_error(self, tmp_path, monkeypatch):
+        from src.pipeline.visuals.stock_provider import PexelsStockProvider
+
+        monkeypatch.setenv("PEXELS_API_KEY", "test-key")
+        req = _make_pexels_request(tmp_path)
+
+        import httpx
+
+        def mock_get(url, **kwargs):
+            raise httpx.ConnectError("connection refused")
+
+        monkeypatch.setattr(httpx, "get", mock_get)
+        # Patch time.sleep to avoid real delays in tests
+        monkeypatch.setattr("time.sleep", lambda _: None)
+
+        result = PexelsStockProvider().generate(req)
+        assert result.image_path.exists()  # placeholder fallback
+
+    def test_generate_falls_back_on_rate_limit(self, tmp_path, monkeypatch):
+        from src.pipeline.visuals.stock_provider import PexelsStockProvider
+
+        monkeypatch.setenv("PEXELS_API_KEY", "test-key")
+        req = _make_pexels_request(tmp_path)
+
+        rate_limited = MagicMock()
+        rate_limited.status_code = 429
+        rate_limited.headers = {}
+
+        import httpx
+
+        monkeypatch.setattr(httpx, "get", lambda url, **kwargs: rate_limited)
+
+        result = PexelsStockProvider().generate(req)
+        assert result.image_path.exists()  # placeholder fallback
+
+    def test_cache_avoids_redownload(self, tmp_path, monkeypatch):
+        from src.pipeline.visuals.stock_provider import PexelsStockProvider
+
+        monkeypatch.setenv("PEXELS_API_KEY", "test-key")
+
+        search_resp = MagicMock()
+        search_resp.status_code = 200
+        search_resp.json.return_value = _fake_search_response(99)
+        search_resp.headers = {"X-Ratelimit-Remaining": "190"}
+
+        download_call_count = 0
+        image_bytes = _fake_image_bytes()
+
+        download_resp = MagicMock()
+        download_resp.status_code = 200
+        download_resp.content = image_bytes
+        download_resp.raise_for_status = MagicMock()
+
+        import httpx
+
+        def mock_get(url, **kwargs):
+            nonlocal download_call_count
+            if "api.pexels.com" in url:
+                return search_resp
+            download_call_count += 1
+            return download_resp
+
+        monkeypatch.setattr(httpx, "get", mock_get)
+        provider = PexelsStockProvider()
+
+        req1 = _make_pexels_request(tmp_path, index=0)
+        provider.generate(req1)
+        assert download_call_count == 1
+
+        req2 = _make_pexels_request(tmp_path, index=1)
+        provider.generate(req2)
+        # Same photo ID (99) should be cached — no second download
+        assert download_call_count == 1
+
+    def test_pexels_registered_by_default(self):
+        assert "pexels" in _PROVIDERS
+
+
+# --- Tests: _simplify_query ---
+
+
+class TestSimplifyQuery:
+    def test_strips_stop_words(self):
+        from src.pipeline.visuals.stock_provider import _simplify_query
+
+        assert _simplify_query("a dramatic close-up of the ocean") == "ocean"
+
+    def test_keeps_content_words(self):
+        from src.pipeline.visuals.stock_provider import _simplify_query
+
+        assert _simplify_query("mountain landscape sunset") == "mountain landscape sunset"
+
+    def test_limits_to_four_words(self):
+        from src.pipeline.visuals.stock_provider import _simplify_query
+
+        result = _simplify_query("red blue green yellow purple orange")
+        assert len(result.split()) == 4
+
+    def test_empty_input(self):
+        from src.pipeline.visuals.stock_provider import _simplify_query
+
+        assert _simplify_query("") == ""
+
+    def test_all_stop_words(self):
+        from src.pipeline.visuals.stock_provider import _simplify_query
+
+        assert _simplify_query("a the of in on") == ""

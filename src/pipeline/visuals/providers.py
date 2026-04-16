@@ -81,6 +81,9 @@ def _register_defaults() -> None:
     from src.pipeline.visuals.placeholder_provider import PlaceholderProvider
     register_provider("placeholder", PlaceholderProvider)
 
+    from src.pipeline.visuals.stock_provider import PexelsStockProvider
+    register_provider("pexels", PexelsStockProvider)
+
 
 _register_defaults()
 

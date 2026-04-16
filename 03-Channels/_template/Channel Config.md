@@ -45,7 +45,7 @@ pipeline:
   voiceover_config:
     voice: en-US-GuyNeural
     speed: "+10%"
-  visuals: flux-fal
+  visuals: pexels            # pexels (free stock photos) | flux-fal | placeholder
   visuals_config:
     style: "{{photorealistic / illustrated / minimalist}}"
     aspect_ratio: "16:9"
