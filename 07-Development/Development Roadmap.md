@@ -15,9 +15,9 @@ This roadmap is the authoritative plan for what to build and in what order. Deve
 **Priority:** Build from the bottom up — core utilities first, then pipeline modules, then CLI.
 
 ### Step 1.1: Project Setup
-- [ ] Create `pyproject.toml` with all dependencies
-- [ ] Create `src/__init__.py` and package structure
-- [ ] Set up `tests/` directory
+- [x] Create `pyproject.toml` with all dependencies
+- [x] Create `src/__init__.py` and package structure
+- [x] Set up `tests/` directory
 
 ### Step 1.2: Core — Vault Helpers (`src/core/vault.py`)
 **The foundation everything depends on.**
@@ -48,7 +48,7 @@ This roadmap is the authoritative plan for what to build and in what order. Deve
 - [x] Resolve modules from channel config (PIPELINE_ORDER + `resolve_modules()`)
 - [x] Tests
 
-> **MVP note:** The pipeline centerpoint (runner + registry + vault/config) now lives in `src/pipeline/runner.py` + `src/core/vault.py` + `src/core/config.py`, driven by `scripts/test_voiceover.py` and `scripts/test_scriptwriter.py` against `03-Channels/test-channel/`. `src/cli.py` (Step 1.10) is still pending. `resolve_modules()` warns and skips steps that are configured in channel config but have no registered module — this is temporary MVP behavior to let partial runs work before visuals/editor land.
+> **MVP note:** The pipeline centerpoint (runner + registry + vault/config) lives in `src/pipeline/runner.py` + `src/core/vault.py` + `src/core/config.py`, driven by `src/cli.py` and the smoke-test scripts in `scripts/` against `03-Channels/test-channel/`. `resolve_modules()` warns and skips steps that are configured in channel config but have no registered module — this is temporary MVP behavior until thumbnail/uploader modules land in Phase 3.
 
 ### Step 1.6: Pipeline — Scriptwriter (`src/pipeline/scriptwriter/`) ✅
 - [x] Claude-based script generation (ClaudeProvider, lazy anthropic import)
@@ -78,19 +78,19 @@ This roadmap is the authoritative plan for what to build and in what order. Deve
 - [x] Tests (23 passing)
 
 ### Step 1.9: Pipeline — Editor (`src/pipeline/editor.py`)
-- [ ] ffmpeg-based video assembly
-- [ ] Sequence visuals with timestamps
-- [ ] Layer voiceover audio
-- [ ] Burn subtitles
-- [ ] Ken Burns effect on static images
-- [ ] Output MP4 to `output/{channel}/{video-id}/`
-- [ ] Tests
+- [x] ffmpeg-based video assembly
+- [x] Sequence visuals with timestamps
+- [x] Layer voiceover audio
+- [x] Burn subtitles
+- [x] Ken Burns effect on static images
+- [x] Output MP4 to `output/{channel}/{video-id}/`
+- [x] Tests
 
-### Step 1.10: CLI (`src/cli.py`)
-- [ ] `pipeline run --topic "..." --channel {name}` command
-- [ ] Load channel config, create context, run pipeline
-- [ ] Print progress to stdout
-- [ ] Tests
+### Step 1.10: CLI (`src/cli.py`) ✅
+- [x] `pipeline run --topic "..." --channel {name}` command
+- [x] Load channel config, create context, run pipeline
+- [x] Print progress to stdout
+- [x] Tests (16 passing)
 
 ---
 
