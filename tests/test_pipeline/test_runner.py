@@ -102,15 +102,12 @@ class TestResolveModules:
         assert "voiceover" in PIPELINE_ORDER
         assert PIPELINE_ORDER[-1] == "uploader"
 
-    def test_resolve_test_channel_returns_registered_steps(self, caplog):
+    def test_resolve_test_channel_returns_registered_steps(self):
         runner = PipelineRunner(channel_id="test-channel")
-        with caplog.at_level("WARNING"):
-            resolved = runner.resolve_modules()
+        resolved = runner.resolve_modules()
         # test-channel configures scriptwriter/voiceover/visuals/editor/thumbnail.
-        # thumbnail is not registered yet so it warns; uploader="none" is silently skipped.
-        assert resolved == ["scriptwriter", "voiceover", "visuals", "editor"]
-        warning_text = " ".join(r.message for r in caplog.records)
-        assert "thumbnail" in warning_text
+        # uploader="none" is silently skipped.
+        assert resolved == ["scriptwriter", "voiceover", "visuals", "editor", "thumbnail"]
 
     def test_resolve_skips_none_providers(self):
         runner = PipelineRunner(channel_id="test-channel")
@@ -173,19 +170,36 @@ class TestResolveModules:
                 called.append("editor")
                 return context
 
+        class StubThumbnail(PipelineModule):
+            @property
+            def name(self) -> str:
+                return "thumbnail"
+
+            def validate_input(self, context: PipelineContext) -> bool:
+                return True
+
+            def execute(self, context: PipelineContext) -> PipelineContext:
+                called.append("thumbnail")
+                return context
+
         register_module("scriptwriter", StubScriptwriter)
         register_module("voiceover", StubVoiceover)
         register_module("visuals", StubVisuals)
         register_module("editor", StubEditor)
+        register_module("thumbnail", StubThumbnail)
         try:
             runner.run(ctx)
-            assert called == ["scriptwriter", "voiceover", "visuals", "editor"]
+            assert called == ["scriptwriter", "voiceover", "visuals", "editor", "thumbnail"]
         finally:
             from src.pipeline.editor.module import EditorModule
             from src.pipeline.scriptwriter.module import ScriptwriterModule
+            from src.pipeline.thumbnail.module import ThumbnailModule
+            from src.pipeline.uploader.module import UploaderModule
             from src.pipeline.visuals.module import VisualsModule
             from src.pipeline.voiceover.module import VoiceoverModule
             register_module("scriptwriter", ScriptwriterModule)
             register_module("voiceover", VoiceoverModule)
             register_module("visuals", VisualsModule)
             register_module("editor", EditorModule)
+            register_module("thumbnail", ThumbnailModule)
+            register_module("uploader", UploaderModule)

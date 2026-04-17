@@ -17,7 +17,7 @@ def test_load_test_channel():
     assert config.channel_id == "test-channel"
     assert config.channel_name == "SlopCO Test Channel"
     assert config.pipeline.voiceover == "edge-tts"
-    assert config.pipeline.voiceover_config["voice"] == "en-US-AndrewMultilingualNeural"
+    assert config.pipeline.voiceover_config["voice"] == "en-US-AvaMultilingualNeural"
 
 
 def test_missing_channel_raises():

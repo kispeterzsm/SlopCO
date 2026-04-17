@@ -33,7 +33,7 @@ uploaded. CPU-only configuration so it can run on any dev machine.
 ## Voice & Narration
 
 - **TTS Provider:** edge-tts
-- **Voice ID:** en-US-AndrewMultilingualNeural
+- **Voice ID:** en-US-AvaMultilingualNeural
 - **Speed:** +0%
 - **Custom Pronunciation:** None
 
@@ -48,7 +48,7 @@ pipeline:
     style_notes: "Short, clear sentences. Smoke-test content only."
   voiceover: edge-tts
   voiceover_config:
-    voice: en-US-AndrewMultilingualNeural
+    voice: en-US-AvaMultilingualNeural
     speed: "+0%"
   visuals: pexels
   visuals_config:

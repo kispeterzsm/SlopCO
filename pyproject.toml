@@ -29,6 +29,11 @@ dependencies = [
 
     # HTTP client — stock media providers (Pexels)
     "httpx>=0.27",
+
+    # YouTube upload + analytics
+    "google-api-python-client>=2.100",
+    "google-auth-oauthlib>=1.2",
+    "google-auth>=2.25",
 ]
 
 [project.optional-dependencies]

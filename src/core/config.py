@@ -50,7 +50,9 @@ class PipelineStepsConfig(BaseModel):
     editor: str | None = None
     editor_config: dict = Field(default_factory=dict)
     thumbnail: str | None = None
+    thumbnail_config: dict = Field(default_factory=dict)
     uploader: str | None = None
+    uploader_config: dict = Field(default_factory=dict)
 
 
 class ChannelConfig(BaseModel):

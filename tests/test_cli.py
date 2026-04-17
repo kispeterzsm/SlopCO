@@ -170,6 +170,7 @@ class TestCLI:
         register_module("voiceover", _stub("voiceover"))
         register_module("visuals", _stub("visuals"))
         register_module("editor", _stub("editor"))
+        register_module("thumbnail", _stub("thumbnail"))
         try:
             rc = main(
                 [
@@ -182,7 +183,7 @@ class TestCLI:
                 ]
             )
             assert rc == 0
-            assert called == ["scriptwriter", "voiceover", "visuals", "editor"]
+            assert called == ["scriptwriter", "voiceover", "visuals", "editor", "thumbnail"]
             out = capsys.readouterr().out
             assert "from config" in out
         finally:
