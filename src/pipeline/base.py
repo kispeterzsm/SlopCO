@@ -5,8 +5,12 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from src.core.config import ChannelConfig
+
+if TYPE_CHECKING:
+    from src.pipeline.clips.providers import ClipAsset
 
 
 @dataclass
@@ -20,11 +24,13 @@ class PipelineContext:
     output_dir: Path
     channel_config: ChannelConfig
 
+    sources: list[dict] | None = None
     script: str | None = None
     voiceover_path: Path | None = None
     voiceover_timestamps: list[dict] | None = None
     visual_cues: list[dict] | None = None
     visual_paths: list[Path] | None = None
+    clips: list[ClipAsset] | None = None
     music_path: Path | None = None
     final_video_path: Path | None = None
     thumbnail_path: Path | None = None

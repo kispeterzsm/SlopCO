@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 
 from src.pipeline.scriptwriter.providers import (
     ScriptRequest,
@@ -15,6 +16,9 @@ from src.pipeline.scriptwriter.providers import (
 )
 
 logger = logging.getLogger(__name__)
+
+_MAX_RETRIES = 3
+_RETRY_BACKOFF_BASE = 1.0  # seconds
 
 
 class GeminiProvider(ScriptwriterProvider):
@@ -30,6 +34,7 @@ class GeminiProvider(ScriptwriterProvider):
     def generate(self, request: ScriptRequest) -> ScriptResult:
         """Call Gemini and return the parsed script + visual cues."""
         from google import genai
+        from google.genai import errors as genai_errors
         from google.genai import types
 
         system_prompt = build_system_prompt(request)
@@ -44,18 +49,45 @@ class GeminiProvider(ScriptwriterProvider):
 
         api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
         client = genai.Client(api_key=api_key)
-
-        response = client.models.generate_content(
-            model=request.model,
-            contents=user_prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=system_prompt,
-                max_output_tokens=request.max_tokens,
-                # Gemini 2.5 thinking tokens count against max_output_tokens
-                # and tend to crowd out actual output for a scriptwriter.
-                thinking_config=types.ThinkingConfig(thinking_budget=0),
-            ),
+        config = types.GenerateContentConfig(
+            system_instruction=system_prompt,
+            max_output_tokens=request.max_tokens,
+            # Gemini 2.5 thinking tokens count against max_output_tokens
+            # and tend to crowd out actual output for a scriptwriter.
+            thinking_config=types.ThinkingConfig(thinking_budget=0),
         )
+
+        response = None
+        for attempt in range(1, _MAX_RETRIES + 1):
+            try:
+                response = client.models.generate_content(
+                    model=request.model,
+                    contents=user_prompt,
+                    config=config,
+                )
+                break
+            except genai_errors.APIError as exc:
+                retryable = isinstance(exc, genai_errors.ServerError) or (
+                    getattr(exc, "code", None) == 429
+                )
+                if not retryable:
+                    raise
+                if attempt >= _MAX_RETRIES:
+                    logger.error(
+                        "Gemini: %s after %d attempts, giving up",
+                        exc,
+                        _MAX_RETRIES,
+                    )
+                    raise
+                delay = _RETRY_BACKOFF_BASE * (2 ** (attempt - 1))
+                logger.warning(
+                    "Gemini: %s (attempt %d/%d), retrying in %.1fs",
+                    exc,
+                    attempt,
+                    _MAX_RETRIES,
+                    delay,
+                )
+                time.sleep(delay)
 
         script = getattr(response, "text", None) or ""
         if not script.strip():

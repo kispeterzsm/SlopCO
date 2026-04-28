@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 PIPELINE_ORDER = [
     "scriptwriter",
     "voiceover",
+    "clips",
     "visuals",
     "editor",
     "thumbnail",
@@ -50,6 +51,7 @@ def get_module(name: str) -> PipelineModule:
 
 
 def _register_defaults() -> None:
+    from src.pipeline.clips.module import ClipsModule
     from src.pipeline.editor.module import EditorModule
     from src.pipeline.scriptwriter.module import ScriptwriterModule
     from src.pipeline.thumbnail.module import ThumbnailModule
@@ -58,6 +60,7 @@ def _register_defaults() -> None:
     from src.pipeline.voiceover.module import VoiceoverModule
     register_module("scriptwriter", ScriptwriterModule)
     register_module("voiceover", VoiceoverModule)
+    register_module("clips", ClipsModule)
     register_module("visuals", VisualsModule)
     register_module("editor", EditorModule)
     register_module("thumbnail", ThumbnailModule)
@@ -96,6 +99,7 @@ class PipelineRunner:
         *,
         video_id: str | None = None,
         script: str | None = None,
+        sources: list[dict] | None = None,
     ) -> PipelineContext:
         """Construct a fresh PipelineContext for one video run."""
         return PipelineContext(
@@ -106,6 +110,7 @@ class PipelineRunner:
             output_dir=self.output_dir,
             channel_config=self.channel_config,
             script=script,
+            sources=sources,
         )
 
     def resolve_modules(self) -> list[str]:

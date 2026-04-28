@@ -115,4 +115,5 @@ class ScriptwriterModule(PipelineModule):
             model=sw_config.get("model", "claude-sonnet-4-6"),
             max_tokens=int(sw_config.get("max_tokens", 4000)),
             target_duration_seconds=sw_config.get("target_duration_seconds"),
+            sources=list(context.sources or []),
         )

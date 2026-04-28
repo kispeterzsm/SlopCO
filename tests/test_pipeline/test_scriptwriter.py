@@ -211,6 +211,30 @@ class TestScriptwriterModule:
         assert req.style_notes == "Cinematic tone."
         assert req.target_duration_seconds == 90
 
+    def test_execute_threads_sources_into_request(self, tmp_path: Path):
+        ctx = make_context(topic="Gut-brain", tmp_path=tmp_path)
+        ctx.sources = [
+            {"title": "Paper A", "url": "https://example.com/a"},
+            {"title": "Paper B", "url": "https://example.com/b"},
+        ]
+        provider = FakeScriptwriterProvider()
+        ScriptwriterModule(provider=provider).execute(ctx)
+
+        req = provider.last_request
+        assert req is not None
+        assert req.sources == [
+            {"title": "Paper A", "url": "https://example.com/a"},
+            {"title": "Paper B", "url": "https://example.com/b"},
+        ]
+
+    def test_execute_with_no_sources_passes_empty_list(self, tmp_path: Path):
+        ctx = make_context(topic="T", tmp_path=tmp_path)
+        provider = FakeScriptwriterProvider()
+        ScriptwriterModule(provider=provider).execute(ctx)
+
+        assert provider.last_request is not None
+        assert provider.last_request.sources == []
+
     def test_execute_raises_when_provider_unavailable(self, tmp_path: Path):
         ctx = make_context(topic="Rockets", tmp_path=tmp_path)
         provider = FakeScriptwriterProvider(available=False)
@@ -274,3 +298,134 @@ class TestPromptBuilders:
         prompt = build_user_prompt(ScriptRequest(topic="Rockets"))
         assert "Topic: Rockets" in prompt
         assert "Keywords:" not in prompt
+
+    def test_user_prompt_includes_sources_section_when_provided(self):
+        request = ScriptRequest(
+            topic="Gut-brain axis",
+            sources=[
+                {"title": "Mind Remake 2026", "url": "https://example.com/a"},
+                {"title": "Live Science 2026", "url": "https://example.com/b"},
+            ],
+        )
+        prompt = build_user_prompt(request)
+        assert "Reference material" in prompt
+        assert "Mind Remake 2026 — https://example.com/a" in prompt
+        assert "Live Science 2026 — https://example.com/b" in prompt
+        # Channel guidance: sources are background context, not narrated URLs.
+        assert "do not list these URLs in the narration" in prompt
+
+    def test_user_prompt_omits_sources_section_when_empty(self):
+        prompt = build_user_prompt(ScriptRequest(topic="Rockets"))
+        assert "Reference material" not in prompt
+
+    def test_user_prompt_handles_missing_url(self):
+        request = ScriptRequest(
+            topic="T",
+            sources=[{"title": "Headline only"}],
+        )
+        prompt = build_user_prompt(request)
+        assert "- Headline only" in prompt
+        # No trailing em-dash when URL is absent.
+        assert "Headline only — " not in prompt
+
+
+# --- Tests: GeminiProvider retry behavior ---
+
+
+class _FakeGeminiResponse:
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+
+class _FakeGeminiModels:
+    def __init__(self, side_effects: list) -> None:
+        self._side_effects = list(side_effects)
+        self.call_count = 0
+
+    def generate_content(self, *, model, contents, config):
+        self.call_count += 1
+        effect = self._side_effects.pop(0)
+        if isinstance(effect, Exception):
+            raise effect
+        return effect
+
+
+class _FakeGeminiClient:
+    def __init__(self, side_effects: list) -> None:
+        self.models = _FakeGeminiModels(side_effects)
+
+
+class TestGeminiProviderRetry:
+    def _patch(self, monkeypatch, side_effects, sleeps):
+        from google.genai import errors as genai_errors  # noqa: F401 — ensure importable
+
+        from src.pipeline.scriptwriter import gemini_provider as gp
+
+        fake_client = _FakeGeminiClient(side_effects)
+
+        class _FakeGenaiModule:
+            @staticmethod
+            def Client(**_kwargs):
+                return fake_client
+
+        monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+        # Replace `from google import genai` inside generate() with our fake module.
+        import google
+
+        monkeypatch.setattr(google, "genai", _FakeGenaiModule, raising=False)
+        monkeypatch.setattr(gp.time, "sleep", lambda d: sleeps.append(d))
+        return fake_client
+
+    def test_retries_on_503_then_succeeds(self, monkeypatch):
+        from google.genai import errors as genai_errors
+
+        from src.pipeline.scriptwriter.gemini_provider import GeminiProvider
+        from src.pipeline.scriptwriter.providers import ScriptRequest
+
+        sleeps: list[float] = []
+        script_text = "# Hello\n[VISUAL: a scene]\nNarration."
+        side_effects = [
+            genai_errors.ServerError(503, {"error": {"message": "busy"}}, None),
+            genai_errors.ServerError(503, {"error": {"message": "busy"}}, None),
+            _FakeGeminiResponse(script_text),
+        ]
+        fake_client = self._patch(monkeypatch, side_effects, sleeps)
+
+        result = GeminiProvider().generate(ScriptRequest(topic="T"))
+
+        assert fake_client.models.call_count == 3
+        assert sleeps == [1.0, 2.0]
+        assert result.script == script_text
+
+    def test_gives_up_after_max_retries(self, monkeypatch):
+        from google.genai import errors as genai_errors
+
+        from src.pipeline.scriptwriter.gemini_provider import GeminiProvider
+        from src.pipeline.scriptwriter.providers import ScriptRequest
+
+        sleeps: list[float] = []
+        err = genai_errors.ServerError(503, {"error": {"message": "busy"}}, None)
+        fake_client = self._patch(monkeypatch, [err, err, err], sleeps)
+
+        with pytest.raises(genai_errors.ServerError):
+            GeminiProvider().generate(ScriptRequest(topic="T"))
+
+        assert fake_client.models.call_count == 3
+        assert sleeps == [1.0, 2.0]
+
+    def test_non_retryable_error_propagates_immediately(self, monkeypatch):
+        from google.genai import errors as genai_errors
+
+        from src.pipeline.scriptwriter.gemini_provider import GeminiProvider
+        from src.pipeline.scriptwriter.providers import ScriptRequest
+
+        sleeps: list[float] = []
+        # 400 is a ClientError, not a ServerError, and not 429 → should not retry.
+        err = genai_errors.ClientError(400, {"error": {"message": "bad"}}, None)
+        fake_client = self._patch(monkeypatch, [err], sleeps)
+
+        with pytest.raises(genai_errors.ClientError):
+            GeminiProvider().generate(ScriptRequest(topic="T"))
+
+        assert fake_client.models.call_count == 1
+        assert sleeps == []

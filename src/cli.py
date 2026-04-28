@@ -6,8 +6,10 @@ Invoke as: python -m src.cli pipeline run --topic "..." --channel <channel-id>
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
+from pathlib import Path
 
 from pydantic import ValidationError
 
@@ -27,6 +29,49 @@ def _parse_only(raw: str | None) -> list[str] | None:
         return None
     parsed = [m.strip() for m in raw.split(",") if m.strip()]
     return parsed or None
+
+
+def _load_sources(path_str: str | None) -> list[dict] | None:
+    """Load research sources from a JSON file.
+
+    File must contain an array of `{"title": str, "url": str}` objects. Both
+    fields are required and must be non-empty strings. Returns None when
+    `path_str` is unset.
+    """
+    if not path_str:
+        return None
+    path = Path(path_str)
+    if not path.exists():
+        raise ValueError(f"sources file not found: {path}")
+
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"sources file is not valid JSON: {path}: {exc}") from exc
+
+    if not isinstance(data, list):
+        raise ValueError(
+            f"sources file must contain a JSON array of objects: {path}"
+        )
+
+    sources: list[dict] = []
+    for i, entry in enumerate(data):
+        if not isinstance(entry, dict):
+            raise ValueError(
+                f"sources[{i}] in {path} must be an object, got {type(entry).__name__}"
+            )
+        title = entry.get("title")
+        url = entry.get("url")
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError(
+                f"sources[{i}] in {path} is missing a non-empty 'title' string"
+            )
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError(
+                f"sources[{i}] in {path} is missing a non-empty 'url' string"
+            )
+        sources.append({"title": title.strip(), "url": url.strip()})
+    return sources
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -59,6 +104,16 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Comma-separated module names; overrides channel config resolution",
     )
+    run.add_argument(
+        "--sources",
+        default=None,
+        help=(
+            "Path to a JSON file containing research sources as an array of "
+            '{"title": "...", "url": "..."} objects. Sources are passed to the '
+            "scriptwriter as background context and included in the YouTube "
+            "description as a Sources section."
+        ),
+    )
     # --- youtube subcommand ---
     youtube = top.add_parser("youtube", help="YouTube commands")
     youtube_sub = youtube.add_subparsers(dest="youtube_command", required=True)
@@ -86,16 +141,25 @@ def _cmd_pipeline_run(args: argparse.Namespace) -> int:
         print(f"error: channel config is malformed: {e}", file=sys.stderr)
         return 2
 
+    try:
+        sources = _load_sources(args.sources)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+
     ctx = runner.build_context(
         topic=args.topic,
         keywords=_parse_keywords(args.keywords),
         video_id=args.video_id,
+        sources=sources,
     )
     only = _parse_only(args.only)
 
     print(
         f"[slopco] channel={ctx.channel_id} video_id={ctx.video_id} topic={ctx.topic!r}"
     )
+    if sources:
+        print(f"[slopco] sources: {len(sources)} loaded")
     if only:
         print(f"[slopco] running modules (override): {', '.join(only)}")
     else:

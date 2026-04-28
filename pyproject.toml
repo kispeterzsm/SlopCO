@@ -34,6 +34,10 @@ dependencies = [
     "google-api-python-client>=2.100",
     "google-auth-oauthlib>=1.2",
     "google-auth>=2.25",
+
+    # Compilation channels — clip discovery and download
+    "yt-dlp>=2024.10",
+    "praw>=7.7",
 ]
 
 [project.optional-dependencies]

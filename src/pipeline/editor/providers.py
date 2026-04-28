@@ -1,10 +1,14 @@
-"""Editor provider abstraction — turns voiceover + visuals into a final MP4."""
+"""Editor provider abstraction — turns voiceover + visuals (or clips) into a final MP4."""
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from src.pipeline.clips.providers import ClipAsset
 
 
 @dataclass
@@ -25,15 +29,23 @@ class EditorConfig:
 
 @dataclass
 class EditorRequest:
-    """Input payload for an editor provider."""
+    """Input payload for an editor provider.
+
+    Two render modes supported:
+      - Narrated (visual_paths + voiceover_path): the default ffmpeg-default flow.
+      - Compilation (clips, optional music_path, no voiceover): the
+        compilation-ffmpeg flow used by clip-compilation channels.
+    """
 
     visual_paths: list[Path]
     visual_cues: list[dict]
-    voiceover_path: Path
+    voiceover_path: Path | None
     voiceover_timestamps: list[dict]
     output_path: Path
     work_dir: Path
     config: EditorConfig
+    clips: list[ClipAsset] | None = None
+    music_path: Path | None = None
 
 
 @dataclass
@@ -83,8 +95,16 @@ def get_provider(name: str) -> EditorProvider:
 
 
 def _register_defaults() -> None:
-    """Register built-in providers."""
+    """Register built-in providers.
+
+    `compilation-ffmpeg` self-registers at the bottom of its own module to
+    avoid a circular import (it imports EditorRequest from this file at
+    load time, so we cannot import it back here at module-load time).
+    Production callers go through `editor.module`, which side-effect-imports
+    `compilation_provider` to trigger that self-registration.
+    """
     from src.pipeline.editor.ffmpeg_provider import FFmpegDefaultProvider
+
     register_provider("ffmpeg-default", FFmpegDefaultProvider)
 
 

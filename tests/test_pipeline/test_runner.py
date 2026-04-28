@@ -66,6 +66,13 @@ class TestPipelineRunner:
         assert ctx.script == "some script"
         assert ctx.video_id  # auto-generated
         assert ctx.output_dir == runner.output_dir
+        assert ctx.sources is None
+
+    def test_build_context_threads_sources(self):
+        runner = PipelineRunner(channel_id="test-channel")
+        sources = [{"title": "A", "url": "https://x"}]
+        ctx = runner.build_context(topic="t", keywords=[], sources=sources)
+        assert ctx.sources == sources
 
     def test_run_invokes_module(self, tmp_path: Path):
         register_module("fake-runner", FakeModule)
@@ -100,7 +107,16 @@ class TestResolveModules:
     def test_pipeline_order_constant(self):
         assert PIPELINE_ORDER[0] == "scriptwriter"
         assert "voiceover" in PIPELINE_ORDER
+        assert "clips" in PIPELINE_ORDER
+        assert PIPELINE_ORDER.index("clips") > PIPELINE_ORDER.index("voiceover")
+        assert PIPELINE_ORDER.index("clips") < PIPELINE_ORDER.index("editor")
         assert PIPELINE_ORDER[-1] == "uploader"
+
+    def test_compilation_channel_resolves_clips_only(self):
+        runner = PipelineRunner(channel_id="funny-cats-compilation")
+        resolved = runner.resolve_modules()
+        # scriptwriter/voiceover/visuals all set to "none" → skipped.
+        assert resolved == ["clips", "editor", "thumbnail", "uploader"]
 
     def test_resolve_test_channel_returns_registered_steps(self):
         runner = PipelineRunner(channel_id="test-channel")

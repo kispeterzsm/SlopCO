@@ -38,6 +38,8 @@ class FFmpegDefaultProvider(EditorProvider):
     def render(self, request: EditorRequest) -> EditorResult:
         if not request.visual_paths:
             raise RuntimeError("FFmpegDefaultProvider.render: no visual_paths")
+        if request.voiceover_path is None:
+            raise RuntimeError("FFmpegDefaultProvider.render: voiceover_path is required")
         if len(request.visual_paths) != len(request.visual_cues):
             raise RuntimeError(
                 "FFmpegDefaultProvider.render: visual_paths/visual_cues length mismatch"

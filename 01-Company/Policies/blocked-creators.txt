@@ -1,0 +1,7 @@
+# Creators who have requested their content not be used in compilations.
+# One handle per line. Case-insensitive. Empty lines and lines starting with
+# # are ignored. The clip curator drops any candidate whose `creator` field
+# matches an entry here.
+#
+# Add an entry whenever a creator emails a takedown request, or any time
+# their content triggers a copyright strike (see Compilation Content Policy).

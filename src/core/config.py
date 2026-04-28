@@ -43,8 +43,10 @@ class PipelineStepsConfig(BaseModel):
 
     scriptwriter: str | None = None
     scriptwriter_config: dict = Field(default_factory=dict)
-    voiceover: str = "edge-tts"
+    voiceover: str | None = "edge-tts"
     voiceover_config: dict = Field(default_factory=dict)
+    clips: str | None = None
+    clips_config: dict = Field(default_factory=dict)
     visuals: str | None = None
     visuals_config: dict = Field(default_factory=dict)
     editor: str | None = None

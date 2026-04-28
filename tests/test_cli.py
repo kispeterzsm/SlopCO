@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.cli import _build_parser, _parse_keywords, _parse_only, main
+from src.cli import _build_parser, _load_sources, _parse_keywords, _parse_only, main
 from src.pipeline.base import PipelineContext, PipelineModule
 from src.pipeline.runner import register_module
 
@@ -51,6 +51,64 @@ class TestParseOnly:
 
     def test_all_blank_returns_none(self):
         assert _parse_only(" , , ") is None
+
+
+class TestLoadSources:
+    def test_none_returns_none(self):
+        assert _load_sources(None) is None
+
+    def test_empty_string_returns_none(self):
+        assert _load_sources("") is None
+
+    def test_loads_valid_json(self, tmp_path):
+        path = tmp_path / "sources.json"
+        path.write_text(
+            '[{"title": "A", "url": "https://x"}, {"title": "B", "url": "https://y"}]'
+        )
+        result = _load_sources(str(path))
+        assert result == [
+            {"title": "A", "url": "https://x"},
+            {"title": "B", "url": "https://y"},
+        ]
+
+    def test_strips_whitespace(self, tmp_path):
+        path = tmp_path / "sources.json"
+        path.write_text('[{"title": "  A  ", "url": "  https://x  "}]')
+        assert _load_sources(str(path)) == [{"title": "A", "url": "https://x"}]
+
+    def test_missing_file_raises(self, tmp_path):
+        with pytest.raises(ValueError, match="not found"):
+            _load_sources(str(tmp_path / "nope.json"))
+
+    def test_malformed_json_raises(self, tmp_path):
+        path = tmp_path / "bad.json"
+        path.write_text("{not json")
+        with pytest.raises(ValueError, match="not valid JSON"):
+            _load_sources(str(path))
+
+    def test_non_array_root_raises(self, tmp_path):
+        path = tmp_path / "obj.json"
+        path.write_text('{"title": "A"}')
+        with pytest.raises(ValueError, match="JSON array"):
+            _load_sources(str(path))
+
+    def test_missing_title_raises(self, tmp_path):
+        path = tmp_path / "no_title.json"
+        path.write_text('[{"url": "https://x"}]')
+        with pytest.raises(ValueError, match="'title'"):
+            _load_sources(str(path))
+
+    def test_empty_title_raises(self, tmp_path):
+        path = tmp_path / "blank_title.json"
+        path.write_text('[{"title": "  ", "url": "https://x"}]')
+        with pytest.raises(ValueError, match="'title'"):
+            _load_sources(str(path))
+
+    def test_missing_url_raises(self, tmp_path):
+        path = tmp_path / "no_url.json"
+        path.write_text('[{"title": "A"}]')
+        with pytest.raises(ValueError, match="'url'"):
+            _load_sources(str(path))
 
 
 class TestParser:
@@ -188,6 +246,71 @@ class TestCLI:
             assert "from config" in out
         finally:
             _restore_default_modules()
+
+    def test_run_threads_sources_into_context(self, tmp_path, capsys):
+        sources_path = tmp_path / "sources.json"
+        sources_path.write_text(
+            '[{"title": "Paper A", "url": "https://example.com/a"}]'
+        )
+
+        captured: dict = {}
+
+        class Capture(PipelineModule):
+            @property
+            def name(self) -> str:
+                return "cli-capture"
+
+            def validate_input(self, context: PipelineContext) -> bool:
+                return True
+
+            def execute(self, context: PipelineContext) -> PipelineContext:
+                captured["sources"] = context.sources
+                return context
+
+        register_module("cli-capture", Capture)
+        try:
+            rc = main(
+                [
+                    "pipeline",
+                    "run",
+                    "--topic",
+                    "t",
+                    "--channel",
+                    "test-channel",
+                    "--only",
+                    "cli-capture",
+                    "--sources",
+                    str(sources_path),
+                ]
+            )
+            assert rc == 0
+            assert captured["sources"] == [
+                {"title": "Paper A", "url": "https://example.com/a"}
+            ]
+            out = capsys.readouterr().out
+            assert "1 loaded" in out
+        finally:
+            _restore_default_modules()
+
+    def test_malformed_sources_exits_2(self, tmp_path, capsys):
+        sources_path = tmp_path / "bad.json"
+        sources_path.write_text("not json")
+
+        rc = main(
+            [
+                "pipeline",
+                "run",
+                "--topic",
+                "t",
+                "--channel",
+                "test-channel",
+                "--sources",
+                str(sources_path),
+            ]
+        )
+        assert rc == 2
+        err = capsys.readouterr().err
+        assert "not valid JSON" in err
 
     def test_provider_unavailable_exits_3(self, capsys):
         class Unavailable(PipelineModule):

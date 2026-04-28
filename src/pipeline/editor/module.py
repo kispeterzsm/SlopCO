@@ -6,6 +6,11 @@ import logging
 
 from src.pipeline._utils import parse_resolution
 from src.pipeline.base import PipelineContext, PipelineModule
+
+# Side-effect import: compilation_provider self-registers as 'compilation-ffmpeg'
+# at the bottom of its module. We need to import it here so production callers
+# of EditorModule pick up the registration.
+from src.pipeline.editor import compilation_provider as _compilation_provider  # noqa: F401
 from src.pipeline.editor.providers import (
     EditorConfig,
     EditorProvider,
@@ -27,11 +32,13 @@ class EditorModule(PipelineModule):
         return "editor"
 
     def validate_input(self, context: PipelineContext) -> bool:
-        return (
+        narrated_ready = (
             context.voiceover_path is not None
             and bool(context.visual_paths)
             and bool(context.visual_cues)
         )
+        compilation_ready = bool(context.clips)
+        return narrated_ready or compilation_ready
 
     def execute(self, context: PipelineContext) -> PipelineContext:
         provider = self._resolve_provider(context)
@@ -56,6 +63,8 @@ class EditorModule(PipelineModule):
             output_path=output_path,
             work_dir=work_dir,
             config=editor_config,
+            clips=list(context.clips) if context.clips else None,
+            music_path=context.music_path,
         )
 
         result = provider.render(request)

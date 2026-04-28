@@ -38,7 +38,25 @@ def generate_metadata(context: "PipelineContext") -> dict:
     )
     summary = _extract_summary(context.script) if context.script else context.topic
     boilerplate = uploader_config.get("description_boilerplate", "")
-    description = build_description(summary, affiliate_block, boilerplate)
+
+    clips = context.metadata.get("clips") or []
+    sources_header = uploader_config.get(
+        "sources_section_header", "Clips featured in this video:"
+    )
+    sources_block = build_sources_block(clips, sources_header)
+
+    references_header = uploader_config.get("references_section_header", "Sources:")
+    references_block = build_references_block(
+        context.sources or [], references_header
+    )
+
+    description = build_description(
+        summary,
+        affiliate_block,
+        sources_block,
+        boilerplate,
+        references_block=references_block,
+    )
 
     default_tags = uploader_config.get("default_tags", [])
     if isinstance(default_tags, str):
@@ -79,14 +97,31 @@ def load_affiliate_links(channel_id: str, vault_root: Path | None = None) -> str
 def build_description(
     summary: str,
     affiliate_block: str = "",
+    sources_block: str = "",
     boilerplate: str = "",
+    *,
+    references_block: str = "",
 ) -> str:
-    """Assemble a YouTube description from parts."""
+    """Assemble a YouTube description from parts.
+
+    Order: summary, affiliate, research references, clip attributions,
+    boilerplate. References go ahead of clip attributions because they cite
+    the script's content; both go ahead of boilerplate so the 5000-char
+    truncation drops boilerplate first.
+    """
     parts = [summary.strip()]
 
     if affiliate_block.strip():
         parts.append("---")
         parts.append(affiliate_block.strip())
+
+    if references_block.strip():
+        parts.append("---")
+        parts.append(references_block.strip())
+
+    if sources_block.strip():
+        parts.append("---")
+        parts.append(sources_block.strip())
 
     if boilerplate.strip():
         parts.append("---")
@@ -98,6 +133,50 @@ def build_description(
         description = description[:_MAX_DESCRIPTION_LENGTH - 3] + "..."
 
     return description
+
+
+def build_sources_block(clips: list[dict], header: str) -> str:
+    """Format a list of clip-source dicts as a description block.
+
+    Each clip dict should contain: source_title, creator, source_url,
+    platform. Reddit clips get a `(r/<subreddit>)` suffix when the metadata
+    is available.
+    """
+    if not clips:
+        return ""
+
+    lines = [header.strip()]
+    for clip in clips:
+        title = (clip.get("source_title") or "Untitled").strip()
+        creator = (clip.get("creator") or "Unknown").strip()
+        url = (clip.get("source_url") or "").strip()
+        platform = (clip.get("platform") or "").strip()
+        suffix = ""
+        if platform == "reddit":
+            sub = clip.get("subreddit") or (clip.get("metadata") or {}).get("subreddit")
+            if sub:
+                suffix = f" (r/{sub})"
+        lines.append(f'- "{title}" by {creator}{suffix} — {url}')
+
+    return "\n".join(lines)
+
+
+def build_references_block(sources: list[dict], header: str) -> str:
+    """Format research references as a markdown-link list.
+
+    Each source dict should contain `title` and `url`. Missing titles fall
+    back to "Untitled"; missing URLs render the title alone.
+    """
+    if not sources:
+        return ""
+
+    lines = [header.strip()]
+    for src in sources:
+        title = (src.get("title") or "Untitled").strip()
+        url = (src.get("url") or "").strip()
+        lines.append(f"- [{title}]({url})" if url else f"- {title}")
+
+    return "\n".join(lines)
 
 
 def build_tags(keywords: list[str], default_tags: list[str] | None = None) -> list[str]:

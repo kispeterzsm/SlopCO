@@ -19,6 +19,7 @@ class ScriptRequest:
     model: str = "claude-sonnet-4-6"
     max_tokens: int = 4000
     target_duration_seconds: int | None = None
+    sources: list[dict] = field(default_factory=list)
 
 
 @dataclass
@@ -105,10 +106,20 @@ def build_system_prompt(request: ScriptRequest) -> str:
 
 
 def build_user_prompt(request: ScriptRequest) -> str:
-    """Compose the shared user turn from topic + keywords."""
+    """Compose the shared user turn from topic + keywords + reference material."""
     parts = [f"Topic: {request.topic}"]
     if request.keywords:
         parts.append("Keywords: " + ", ".join(request.keywords))
+    if request.sources:
+        parts.append("")
+        parts.append(
+            "Reference material (use as background context to ground the script "
+            "in real research; do not list these URLs in the narration):"
+        )
+        for src in request.sources:
+            title = (src.get("title") or "Untitled").strip()
+            url = (src.get("url") or "").strip()
+            parts.append(f"- {title} — {url}" if url else f"- {title}")
     parts.append("")
     parts.append("Write the full script now.")
     return "\n".join(parts)
